@@ -1,0 +1,29 @@
+name: validation
+on:
+  push:
+    branches: [validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: {OPAMYES: "1", TERM: dumb, OPAMCOLOR: never}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false, fetch-depth: 0, path: main}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q minisat picosat z3 libgmp-dev pkg-config
+      - uses: ocaml/setup-ocaml@ff66428f72b64472e749b22e0ad4dded4b2ddca6
+        with:
+          ocaml-compiler: "5.2"
+          opam-pin: false
+          opam-repositories: |
+            janestreet-bleeding: https://github.com/janestreet/opam-repository.git#6789b91abef324f0f9dc2a07332afc4843c7dbe5
+            default: https://github.com/ocaml/opam-repository.git
+      - run: |
+          opam install --deps-only ./main/hardcaml_xilinx.opam && opam install base_quickcheck expect_test_helpers_base hardcaml_waveterm sexp_pretty splittable_random
+          opam install hardcaml_lws || echo "hardcaml_lws is not available"
+      - run: opam exec -- bash main/.validation/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: {name: logs, path: "*.log"}
